@@ -2,9 +2,7 @@
 
 Projet de Data Mining — 2026/2027
 
-Chaîne complète de détection d'intrusion sur le jeu **NSL-KDD** : exploration, prétraitement, sélection d'attributs, comparaison de classifieurs (supervisé), méthodes d'ensemble, détection d'anomalies (non supervisé), test sur attaques inconnues, benchmark (latence, taille, mémoire) et **application interactive Streamlit**.
-
-![Application Streamlit : test manuel d'une connexion réseau](docs/figures/app_streamlit.png)
+Chaîne complète de détection d'intrusion sur le jeu **NSL-KDD** : exploration, prétraitement, sélection d'attributs, comparaison de classifieurs (supervisé), méthodes d'ensemble, détection d'anomalies (non supervisé), test sur attaques inconnues, benchmark (latence, taille, mémoire), **tests statistiques formels** (McNemar, Friedman, Wilcoxon), **carnets Jupyter** et **application interactive Streamlit**.
 
 ## Démarrage rapide
 
@@ -29,6 +27,7 @@ L'application s'ouvre sur `http://localhost:8501`. Sans les fichiers NSL-KDD, el
 │   ├── UTILISATION.md       # guide d'utilisation
 │   ├── INSTALLATION.md      # installation et dépannage
 │   └── figures/             # figures du rapport
+├── notebooks/               # carnets Jupyter (exploration, comparaison + tests statistiques, attaques inconnues)
 ├── scripts/make_synthetic_data.py   # données SYNTHÉTIQUES pour tester le code
 ├── src/
 │   ├── config.py            # chemins, colonnes, taxonomie des attaques
@@ -39,6 +38,7 @@ L'application s'ouvre sur `http://localhost:8501`. Sans les fichiers NSL-KDD, el
 │   ├── evaluate.py          # précision, rappel, F1, DR, FAR, matrices de confusion
 │   ├── train.py             # comparaison des modèles supervisés
 │   ├── benchmark.py         # benchmark multi-familles (latence, taille, mémoire)
+│   ├── stats_tests.py       # tests statistiques : McNemar, Friedman, Wilcoxon (correction de Holm)
 │   ├── anomaly.py           # Isolation Forest (appris sur le normal uniquement)
 │   ├── unseen_attacks.py    # test de généralisation (famille exclue du train)
 │   ├── eda.py               # analyse exploratoire
@@ -97,6 +97,7 @@ python -m src.train --target cls --smote           # avec SMOTE
 python -m src.train --models RandomForest kNN      # sous-ensemble de modèles
 python -m src.anomaly                              # Isolation Forest
 python -m src.unseen_attacks                       # attaques inconnues (H3)
+python -m src.stats_tests --target cls             # tests statistiques entre modèles
 python -m pytest tests/ -q                         # tests
 ```
 
@@ -111,13 +112,34 @@ python -m src.train --train data/synthetic/KDDTrain+.txt --test data/synthetic/K
 
 Les résultats synthétiques ne doivent **jamais** figurer dans le rapport.
 
+## Tests statistiques
+
+Une seule exécution sur `KDDTest+` ne permet pas de dire si l'écart entre deux modèles est réel ou dû au hasard. `src/stats_tests.py` compare les modèles de deux façons :
+
+- **validation croisée stratifiée à 10 plis** (F1 macro par pli), puis test de **Friedman** (tous les modèles se valent-ils ?) et tests de **Wilcoxon** par paires ;
+- test de **McNemar** sur les prédictions de `KDDTest+` (deux modèles évalués sur les mêmes exemples).
+
+Les p-valeurs par paires sont corrigées par la méthode de **Holm** (comparaisons multiples). Avec 10 plis, le test de Wilcoxon exact peut atteindre p = 0,002 ; avec 5 plis il ne descend jamais sous 0,0625, d'où ce choix. Les résultats sont écrits dans `results/stats_*.csv`.
+
+## Carnets Jupyter
+
+Le dossier `notebooks/` contient trois carnets :
+
+| Carnet | Contenu |
+|---|---|
+| `01_exploration.ipynb` | distribution des classes, protocoles, valeurs typiques, corrélations |
+| `02_comparaison_modeles.ipynb` | performances sur le jeu de test, validation croisée, Friedman, Wilcoxon, McNemar |
+| `03_attaques_inconnues.ipynb` | détection d'une famille d'attaques absente de l'entraînement |
+
+Ils utilisent les vrais fichiers NSL-KDD s'ils sont dans `data/`, sinon ils passent en **mode démo** sur des données synthétiques (résultats à ne jamais reporter dans le rapport). Ouverture : extension Jupyter de VS Code, ou `pip install notebook` puis `python -m notebook`.
+
 ## Tests
 
 ```bash
 python -m pytest tests/ -q
 ```
 
-Les tests utilisent uniquement des données synthétiques (fixture partagée dans `tests/conftest.py`). Ils couvrent le chargement et la taxonomie (`test_data_loader.py`), le prétraitement (`test_preprocessing.py`), les métriques (`test_evaluate.py`), l'inférence (`test_inference.py`), l'analyse exploratoire (`test_eda.py`), la détection d'anomalies (`test_anomaly.py`), les attaques absentes de l'entraînement (`test_unseen_attacks.py`), les méthodes d'ensemble et l'application (`test_ensembles.py`) et la chaîne d'entraînement complète (`test_pipeline.py`). Sur un ordinateur peu puissant, la suite complète peut durer quelques minutes ; pour un seul fichier : `python -m pytest tests/test_evaluate.py -q`.
+Les tests utilisent uniquement des données synthétiques (fixture partagée dans `tests/conftest.py`). Ils couvrent le chargement et la taxonomie (`test_data_loader.py`), le prétraitement (`test_preprocessing.py`), les métriques (`test_evaluate.py`), l'inférence (`test_inference.py`), l'analyse exploratoire (`test_eda.py`), la détection d'anomalies (`test_anomaly.py`), les attaques absentes de l'entraînement (`test_unseen_attacks.py`), les tests statistiques (`test_stats_tests.py`), les méthodes d'ensemble et l'application (`test_ensembles.py`) et la chaîne d'entraînement complète (`test_pipeline.py`). Sur un ordinateur peu puissant, la suite complète peut durer quelques minutes ; pour un seul fichier : `python -m pytest tests/test_evaluate.py -q`.
 
 ## Sorties (dans `results/`)
 
@@ -126,6 +148,7 @@ Les tests utilisent uniquement des données synthétiques (fixture partagée dan
 - `report_<cible>_<modèle>.txt` : rapports de classification détaillés
 - `importance_<cible>_RandomForest.png` : attributs les plus importants
 - `benchmark_<cible>.csv` et `benchmark_<cible>.png` : benchmark multi-familles
+- `stats_cv_scores_<cible>.csv`, `stats_cv_resume_<cible>.csv`, `stats_wilcoxon_<cible>.csv`, `stats_mcnemar_<cible>.csv` : tests statistiques
 - `metrics_isolation_forest.csv`, `unseen_attacks.csv`, `eda_*.png`
 
 ## Résultats principaux (NSL-KDD, jeu de test KDDTest+)
