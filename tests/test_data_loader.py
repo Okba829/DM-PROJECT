@@ -3,6 +3,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pandas as pd
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -73,3 +75,13 @@ def test_taxonomie_chaque_attaque_dans_une_seule_famille():
 
 def test_taxonomie_quatre_familles():
     assert set(ATTACK_CATEGORIES) == {"DoS", "Probe", "R2L", "U2R"}
+
+
+def test_fichier_separe_par_des_tabulations(tmp_path):
+    # Certaines copies de NSL-KDD (ex. Zenodo) utilisent des tabulations au lieu de virgules.
+    lignes = [_ligne("normal"), _ligne("neptune", service="s1")]
+    avec_virgules = load_nsl_kdd(_ecrire(tmp_path, lignes))
+    chemin = tmp_path / "tabulations.txt"
+    chemin.write_text("\n".join(l.replace(",", "\t") for l in lignes) + "\n", encoding="utf-8")
+    avec_tabulations = load_nsl_kdd(chemin)
+    pd.testing.assert_frame_equal(avec_virgules, avec_tabulations)
