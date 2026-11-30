@@ -25,10 +25,13 @@ L'application s'ouvre sur `http://localhost:8501`. Sans les fichiers NSL-KDD, el
 │   ├── rapport.md           # rapport complet (figures, discussion)
 │   ├── Rapport_Projet.pdf   # version PDF du rapport
 │   ├── UTILISATION.md       # guide d'utilisation
+│   ├── DONNEES.md           # versions de KDDTest+ et vérification des données
+│   ├── tests_statistiques.md  # tests statistiques et attaques inconnues
 │   ├── INSTALLATION.md      # installation et dépannage
 │   └── figures/             # figures du rapport
 ├── notebooks/               # carnets Jupyter (exploration, comparaison + tests statistiques, attaques inconnues)
 ├── scripts/make_synthetic_data.py   # données SYNTHÉTIQUES pour tester le code
+├── scripts/check_data.py             # vérifie les fichiers NSL-KDD de data/
 ├── src/
 │   ├── config.py            # chemins, colonnes, taxonomie des attaques
 │   ├── data_loader.py       # lecture + étiquettes (cls multiclasse, bin binaire)
@@ -84,7 +87,7 @@ Exemple : `set IDS_DEMO=1` (invite de commandes Windows) ou `$env:IDS_DEMO="1"` 
 
 ## Données
 
-Télécharger **NSL-KDD** (UNB Canadian Institute for Cybersecurity) et placer `KDDTrain+.txt` et `KDDTest+.txt` dans `data/`. Détails dans `data/README.md`.
+Télécharger **NSL-KDD** (UNB Canadian Institute for Cybersecurity) et placer `KDDTrain+.txt` et `KDDTest+.txt` dans `data/`. Détails dans `data/README.md`. **Attention** : certaines copies de `KDDTest+.txt` (séparées par des tabulations, étiquetées seulement `Attack`/`Normal`) ne contiennent pas les noms d'attaques et rendent invalides la cible `cls` et le test sur les attaques inconnues. Vérifier avec `python scripts/check_data.py` ; voir [`docs/DONNEES.md`](docs/DONNEES.md).
 
 ## Utilisation
 
@@ -139,7 +142,7 @@ Ils utilisent les vrais fichiers NSL-KDD s'ils sont dans `data/`, sinon ils pass
 python -m pytest tests/ -q
 ```
 
-Les tests utilisent uniquement des données synthétiques (fixture partagée dans `tests/conftest.py`). Ils couvrent le chargement et la taxonomie (`test_data_loader.py`), le prétraitement (`test_preprocessing.py`), les métriques (`test_evaluate.py`), l'inférence (`test_inference.py`), l'analyse exploratoire (`test_eda.py`), la détection d'anomalies (`test_anomaly.py`), les attaques absentes de l'entraînement (`test_unseen_attacks.py`), les tests statistiques (`test_stats_tests.py`), les méthodes d'ensemble et l'application (`test_ensembles.py`) et la chaîne d'entraînement complète (`test_pipeline.py`). Sur un ordinateur peu puissant, la suite complète peut durer quelques minutes ; pour un seul fichier : `python -m pytest tests/test_evaluate.py -q`.
+Les tests utilisent uniquement des données synthétiques (fixture partagée dans `tests/conftest.py`). Ils couvrent le chargement et la taxonomie (`test_data_loader.py`), le prétraitement (`test_preprocessing.py`), les métriques (`test_evaluate.py`), l'inférence (`test_inference.py`), l'analyse exploratoire (`test_eda.py`), la détection d'anomalies (`test_anomaly.py`), les attaques absentes de l'entraînement (`test_unseen_attacks.py`), les tests statistiques (`test_stats_tests.py`), l'étiquetage des familles (`test_labels.py`), les méthodes d'ensemble et l'application (`test_ensembles.py`) et la chaîne d'entraînement complète (`test_pipeline.py`). Sur un ordinateur peu puissant, la suite complète peut durer quelques minutes ; pour un seul fichier : `python -m pytest tests/test_evaluate.py -q`.
 
 ## Sorties (dans `results/`)
 
@@ -157,6 +160,7 @@ Les tests utilisent uniquement des données synthétiques (fixture partagée dan
 - **Binaire** : kNN, arbre et Random Forest, F1 macro de 0,77 à 0,78, fausses alarmes de 2,7 à 3,7 %.
 - **Isolation Forest** (sans étiquettes d'attaque) : F1 macro 0,781, AUC 0,939.
 - **Attaques inconnues** : taux de détection de 57 % (DoS), 37 % (Probe), 6 % (U2R), 0,1 % (R2L).
+- **Tests statistiques (5 classes)** : en validation croisée, forêt aléatoire (F1 macro 0,948) > arbre (0,829) > régression logistique (0,698) > Naive Bayes (0,418), Friedman p = 1,4·10⁻⁶ ; sur KDDTest+ (McNemar), la régression logistique devance l'arbre et la forêt. Détails : [`docs/tests_statistiques.md`](docs/tests_statistiques.md).
 
 Rapport complet avec figures et discussion : [`docs/rapport.md`](docs/rapport.md) (PDF : [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf)). Comparaison des configurations (base, sélection, SMOTE) : `results/comparaison_configurations_cls.csv`.
 
