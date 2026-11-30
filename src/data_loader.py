@@ -29,8 +29,10 @@ def load_nsl_kdd(path, drop_duplicates=True):
     df = df.drop(columns="difficulty")
     if drop_duplicates:
         df = df.drop_duplicates().reset_index(drop=True)
-    df["cls"] = df["label"].map(ATTACK_TO_CLASS).fillna("Other")
-    df["bin"] = (df["cls"] != "normal").astype(int)
+    lab = df["label"].astype(str).str.strip().str.lower()
+    df["cls"] = lab.map(ATTACK_TO_CLASS).fillna("Other")
+    df.loc[lab == "normal", "cls"] = "normal"
+    df["bin"] = (lab != "normal").astype(int)
     return df
 
 
